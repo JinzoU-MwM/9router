@@ -27,7 +27,7 @@ describe("CodeBuddy channel verification (error 11128)", () => {
     expect(intlHeaders["X-Request-ID"]).toMatch(/^[0-9a-f]{32}$/);
   });
 
-  it("prepends 'You are CodeBuddy Code.', preserves caller system/developer instructions, and sanitizes external client markers", () => {
+  it("keeps caller system/developer instructions, neutralizes agent identity (upstream v0.5.116), and sanitizes external client markers", () => {
     const intlExec = new CodeBuddyIntlExecutor();
     const out = intlExec.transformRequest(
       "glm-5.2",
@@ -57,8 +57,12 @@ describe("CodeBuddy channel verification (error 11128)", () => {
     );
 
     expect(out.messages[0].role).toBe("system");
-    expect(out.messages[0].content.startsWith("You are CodeBuddy Code.")).toBe(true);
-    expect(out.messages[0].content).toContain("Always reply in JSON.");
+    // Upstream v0.5.116 (3ca04639): an agent-marked system prompt is replaced
+    // wholesale by the neutral prompt at the WAF (www.codebuddy.ai), so no
+    // "You are CodeBuddy Code." prepend survives here anymore.
+    expect(out.messages[0].content).toContain(
+      "You are a helpful AI assistant that helps with software engineering tasks."
+    );
     expect(out.messages[0].content).toContain("Follow strict schema rules.");
     expect(out.messages[0].content).not.toContain("You are Claude Code");
 

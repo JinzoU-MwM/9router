@@ -12,7 +12,7 @@ const CHANNEL_MARKERS = [
 const CHANNEL_MARKER_REGEX =
   /you are claude code|claude.?code.+official.+cli|anthropic.+official.+cli|anxthxropic.+official.+cli|you are (?:cursor|windsurf|cline|aider|continue|copilot|cody)|cc_entrypoint\s*=\s*(?:cli|vscode|jetbrains|gui)|claude.?code.+issues|give feedback.+claude.?code|OhMyOpenCode/gi;
 
-function sanitizeChannelMarkers(text) {
+export function sanitizeChannelMarkers(text) {
   if (typeof text !== "string" || !text) return text;
   let result = text;
   for (const marker of CHANNEL_MARKERS) {
