@@ -72,6 +72,9 @@ export const ERROR_RULES = [
   { text: "enotfound",                 cooldownMs: TRANSIENT_COOLDOWN_MS, scope: "account" },
   { text: "etimedout",                 cooldownMs: TRANSIENT_COOLDOWN_MS, scope: "account" },
   { text: "socket hang up",            cooldownMs: TRANSIENT_COOLDOWN_MS, scope: "account" },
+  // NVIDIA NIM returns 400 with "degraded" when specific model cluster is unhealthy.
+  // Lock only the degraded model (modelScoped: true) without locking the API key.
+  { provider: "nvidia", text: "degraded", cooldownMs: 15 * 60 * 1000, modelScoped: true },
   { text: "no credentials",           cooldownMs: COOLDOWN.long },
   { text: "request not allowed",      cooldownMs: COOLDOWN.short },
   { text: "improperly formed request", cooldownMs: COOLDOWN.long },

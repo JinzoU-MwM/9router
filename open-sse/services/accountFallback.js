@@ -39,7 +39,14 @@ export function checkFallbackError(status, errorText, backoffLevel = 0, provider
         const newLevel = Math.min(backoffLevel + 1, BACKOFF_CONFIG.maxLevel);
         return { shouldFallback: true, cooldownMs: getQuotaCooldown(newLevel), newBackoffLevel: newLevel, scope: rule.scope || "model" };
       }
-      return { shouldFallback: true, cooldownMs: rule.cooldownMs, scope: rule.scope || "model" };
+      // Fork keeps `scope` (consumed by src/sse/services/auth.js as lockScope);
+      // upstream v0.5.119 adds `modelScoped` for model-only locks (nvidia degraded).
+      return {
+        shouldFallback: true,
+        cooldownMs: rule.cooldownMs,
+        scope: rule.scope || "model",
+        modelScoped: Boolean(rule.modelScoped),
+      };
     }
 
     // Status-based rule: match HTTP status code
