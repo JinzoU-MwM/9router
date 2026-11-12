@@ -6,11 +6,11 @@
 - **Persona (gateway-clean)**: the composed persona prompt names no filesystem path or source filename. 9router is a gateway — the model receives a system prompt and nothing else, so `read <file>` / `run <script>` pointers were dropped or rewritten as the rules themselves. `build-presidensial-prompts.mjs` enforces it: `assertNoPaths` refuses to write a prompt containing a path token, and `tests/unit/custom-prompt-persona.test.js` locks the committed files.
 - **Persona (compact artifact)**: the `-mod` prompt is now the persona project's own gateway-grade payload (`core/persona/REPLACE/GATEWAY.presidensial.md`) plus a short identity header — ~5 KB, single system message, instead of the ~24 KB doctrine composition. A/B on a live gateway (`siapa kamu?`, one run per model): compact 3/4 models adopted at ~1.5–3.7k prompt tokens, doctrine 2/4 at ~10k. The full doctrine stays in the persona repo for harness-side use.
 - **API keys**: per-key limits — allowed models (with `*` wildcards), RPM/TPM, token budget per lifetime/daily/monthly period, and expiry. Configured in the Endpoint page create/edit modal and enforced on every `/v1/*` endpoint via `authorizeApiKey`. A paused key is now refused even when "Require API key" is off.
-- **Synthetic**: add Synthetic (`syn`) — OpenAI-compatible upstream on `api.synthetic.new` with the always-on `hf:` models as a static fallback, model passthrough, live model discovery, and a usage tracker reading `GET /v2/quotas`. Key validation goes through `/v2/quotas` because the public `/openai/v1/models` answers 200 for any key
 
 # v0.5.119 (2026-11-11)
 
 ## Features
+- **Synthetic**: add Synthetic (`syn`) — OpenAI-compatible upstream on `api.synthetic.new` with the always-on `hf:` models as a static fallback, model passthrough, live model discovery, and a usage tracker reading `GET /v2/quotas`
 - **Claude**: add Claude Fable 5.2 ($8/$40) as the Fable flagship and `claude-haiku-5-5` ($0.10/$0.50, 1M/128K); the advertised Claude Code version now auto-tracks the latest npm release (floor 2.1.322, pin with `CLAUDE_CLI_VERSION`), and the dashboard lists live models through the OAuth bearer
 - **Antigravity**: add Gemini 4 Carbon in low/medium/high tiers plus a bare alias resolving to medium, and track the tiers in the usage quota list
 - **CommandCode**: add `google/gemini-4-carbon` and `claude-fable-5-2`, and resolve the model list from the CLI's live catalog (`GET /provider/v1/models?view=client`) in the dashboard and `GET /v1/models`
@@ -41,6 +41,10 @@
 - **Quota**: catch a Claude reset missed between auto-ping ticks and retry it after the failure cooldown
 - **Routing**: route bare `claude-*` ids to Claude OAuth when no anthropic connection is active
 - **Usage**: display Claude `output_tokens` in request details instead of 0
+- **Synthetic**: validate keys through `/v2/quotas` (the public `/openai/v1/models` answers 200 for any Bearer value, so a revoked key was stored as valid) and route the Test button through `validateUrl` instead of answering "Provider test not supported"
+- **Xiaomi Token Plan**: replace the retired catalog (`mimo-v2.5-pro/flash`, `mimo-v2-pro`, `mimo-v2-omni`, `mimo-v2-tts` and the `mimo-v2.5-pro-claude` alias) with `mimo-v2.6-pro`, `mimo-v2.6-flash`, `mimo-v2.5-asr` and the three TTS variants, whose ids resolve upstream
+- **Usage**: show usage for a MiniMax Code desktop lease connection (`authType: "mcode-lease"`) in Provider Limits and the usage route, and forward `authType` through the dispatch so lease mode is detected instead of answering "Usage API not implemented"
+- **Dashboard**: replace the custom model capability toggle with an explicit Model type selector (Chat / LLM by default) — enabling Speech to text no longer flips a chat model to STT and drops it from Available Models (#5602)
 - **UI**: link explicit input ids to their labels
 
 # v0.5.116 (2026-11-08)
