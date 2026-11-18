@@ -29,8 +29,13 @@ async function loadExecutor(fetchMock, useProxy = true) {
     vi.stubEnv(key, "");
   }
   if (useProxy) vi.stubEnv("HTTPS_PROXY", "http://proxy.test:3128");
-  // Exercise the real proxyAwareFetch: it captures fetch when imported.
+  // Exercise the real proxyAwareFetch: it calls the package's undici fetch
+  // (upstream v0.5.119), so stub both the global and the module.
   vi.stubGlobal("fetch", fetchMock);
+  vi.doMock("undici", async () => {
+    const actual = await vi.importActual("undici");
+    return { ...actual, fetch: fetchMock };
+  });
   const { QoderExecutor } = await import("../../open-sse/executors/qoder.js");
   return new QoderExecutor();
 }
@@ -38,6 +43,7 @@ async function loadExecutor(fetchMock, useProxy = true) {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  vi.doUnmock("undici");
 });
 
 describe("Qoder signed inference transport", () => {
@@ -81,7 +87,16 @@ describe("Qoder signed inference transport", () => {
     expect(result.response.ok).toBe(true);
     await result.response.text();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(!!fetchMock.mock.calls[0][1].dispatcher).toBe(useProxy);
+    // Upstream v0.5.119 always attaches a dispatcher (a shared direct Agent when
+    // no proxy is configured), so the proxy case is identified by the dispatcher
+    // type rather than by mere presence.
+    const dispatcher = fetchMock.mock.calls[0][1].dispatcher;
+    const dispatcherName = dispatcher?.constructor?.name || "";
+    if (useProxy) {
+      expect(dispatcherName).toBe("ProxyAgent");
+    } else {
+      expect(dispatcherName).not.toBe("ProxyAgent");
+    }
   });
 
   it("preserves caller cancellation without replaying the request", async () => {
