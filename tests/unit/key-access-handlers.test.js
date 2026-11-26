@@ -211,7 +211,11 @@ describe("video: a body without a readable model is denied for restricted keys",
   });
 });
 
-describe("/v1/models routes filter by key", () => {
+// The two cases below build the FULL model catalog (every connection's live
+// resolver runs), which takes seconds under full-suite load. The 5s default
+// timed the first case out and a timed-out test keeps running, so its late
+// work leaked into the next case. Give the block room instead.
+describe("/v1/models routes filter by key", { timeout: 30_000 }, () => {
   const list = async (k) => (await (await modelsRoute.GET(new Request("http://localhost/v1/models", { headers: auth(k) }))).json()).data.map((m) => m.id);
 
   it("unrestricted sees the full catalog; restricted keys see only their entries", async () => {
