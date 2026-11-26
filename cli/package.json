@@ -21,6 +21,7 @@
     "pack:cli": "npm run build && npm pack --pack-destination ..",
     "publish:cli": "npm run build && npm publish",
     "postinstall": "node hooks/postinstall.js",
+    "prepack": "node scripts/clean-build-scratch.js",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {

@@ -7,3 +7,9 @@
 !README.md
 !LICENSE
 
+# The build runs Next with HOME=cli/.build-home, so Next traces that scratch dir
+# (jwt-secret, machine-id, an empty data.sqlite) into the standalone output and
+# it lands in app/cli/.build-home/. Publishing it ships a jwt-secret and a
+# machine-id to every install — drop the whole scratch tree from the tarball.
+app/cli/.build-home/
+

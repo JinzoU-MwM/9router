@@ -23,6 +23,11 @@ const EXCLUDE_PATTERNS = [
   "*.log",          // Log files
   "tmp",            // Temp files
   ".DS_Store",      // macOS files
+  // The build runs Next with HOME=cli/.build-home, so Next traces that scratch
+  // dir into the standalone output (it lands as app/cli/.build-home/) and it
+  // carries a jwt-secret + machine-id + an empty data.sqlite. Copying it would
+  // publish those to every install, so drop the whole scratch tree.
+  ".build-home",
 ];
 
 function shouldExclude(name) {
@@ -240,6 +245,16 @@ function buildCliPackage() {
     process.exit(1);
   }
   console.log("✅ Copied standalone build\n");
+
+  // Belt-and-braces: the standalone output can carry the build scratch dir
+  // (Next traced HOME=cli/.build-home into it). copyRecursive already skips it,
+  // but a stale copy from an earlier build would still be in cli/app — and
+  // cli/app is what npm publishes. Never ship a jwt-secret/machine-id.
+  const strayBuildHome = path.join(cliAppDir, "cli", ".build-home");
+  if (fs.existsSync(strayBuildHome)) {
+    fs.rmSync(strayBuildHome, { recursive: true, force: true });
+    console.log("✅ Removed build scratch dir from the bundle\n");
+  }
 
   // Step 3a: Copy custom server (injects real socket IP, strips spoofable XFF).
   const customServerSrc = path.join(appDir, "custom-server.js");
