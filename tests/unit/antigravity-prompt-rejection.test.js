@@ -69,8 +69,10 @@ describe("Antigravity executor handling", () => {
     const parsed = await parseUpstreamError(response(429, BARE), ag);
     expect(parsed).toMatchObject({ statusCode: 400, message: ANTIGRAVITY_PROMPT_REJECTED_MESSAGE });
     // No text rule (quota/rate/capacity wording) may turn this back into an account lock.
+    // The fork's classifier also reports `scope` ("none" = no account lock);
+    // upstream dropped that field, the fork keeps it for auth.js lockScope.
     expect(checkFallbackError(parsed.statusCode, parsed.message, 0, "antigravity"))
-      .toEqual({ shouldFallback: false, cooldownMs: 0, requestScoped: true });
+      .toEqual({ shouldFallback: false, cooldownMs: 0, requestScoped: true, scope: "none" });
   });
 
   it("keeps real quota errors account-scoped with their reset time", async () => {

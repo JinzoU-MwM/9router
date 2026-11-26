@@ -24,7 +24,12 @@ export function applyReaAllow(body, format) {
   try {
     if (!body || typeof body !== "object") return false;
     stripSystemPromptSegments(body, format);
-    injectSystemPrompt(body, format, REA_ALLOW_TEXT);
+    // `separate: false` = append into the existing system/developer message
+    // (upstream semantics). The fork's default path inserts a SEPARATE system
+    // message (persona path), which would leave the client's own system text
+    // untouched and break the upstream contract that the REA guidance lands in
+    // the system message the client sent.
+    injectSystemPrompt(body, format, REA_ALLOW_TEXT, { separate: false });
     return true;
   } catch (_) {
     // fail-open
