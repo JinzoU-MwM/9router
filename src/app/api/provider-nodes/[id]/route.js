@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import { deleteProviderConnectionsByProvider, deleteProviderNode, getProviderConnections, getProviderNodeById, updateProviderConnection, updateProviderNode } from "@/models";
 
+// Reasoning-shape opt-in for OpenAI-compatible relays: the native thinking block
+// ({type:"enabled"} / enable_thinking / output_config) is not always accepted.
+const THINKING_SHAPES = ["boolean", "openai"];
+
 // PUT /api/provider-nodes/[id] - Update provider node
 export async function PUT(request, { params }) {
   try {
     const { id } = await params;
     const body = await request.json();
-    const { name, prefix, apiType, baseUrl } = body;
+    const { name, prefix, apiType, baseUrl, thinkingShape } = body;
     const node = await getProviderNodeById(id);
 
     if (!node) {
@@ -56,6 +60,9 @@ export async function PUT(request, { params }) {
 
     if (node.type === "openai-compatible") {
       updates.apiType = apiType;
+      // Reasoning-shape opt-in: a compatible relay may reject the native
+      // thinking block (lebrel wants thinking:true|false). "" clears it.
+      updates.thinkingShape = THINKING_SHAPES.includes(thinkingShape) ? thinkingShape : null;
     }
 
     const updated = await updateProviderNode(id, updates);
@@ -69,6 +76,9 @@ export async function PUT(request, { params }) {
           apiType: node.type === "openai-compatible" ? apiType : undefined,
           baseUrl: sanitizedBaseUrl,
           nodeName: updated.name,
+          ...(node.type === "openai-compatible" && updates.thinkingShape
+            ? { thinkingShape: updates.thinkingShape }
+            : {}),
         }
       })
     )));

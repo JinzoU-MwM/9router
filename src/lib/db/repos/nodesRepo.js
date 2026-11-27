@@ -62,6 +62,9 @@ export async function createProviderNode(data) {
     prefix: data.prefix,
     apiType: data.apiType,
     baseUrl: data.baseUrl,
+    // Reasoning-shape opt-in for compatible relays that reject the native
+    // thinking block ("boolean" | "openai"); absent = native shape.
+    thinkingShape: data.thinkingShape,
     createdAt: now,
     updatedAt: now,
   };

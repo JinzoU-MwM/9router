@@ -17,6 +17,10 @@ const CUSTOM_EMBEDDING_DEFAULTS = {
   baseUrl: "https://api.openai.com/v1",
 };
 
+// Reasoning-shape opt-in for OpenAI-compatible relays: the native thinking block
+// ({type:"enabled"} / enable_thinking / output_config) is not always accepted.
+const THINKING_SHAPES = ["boolean", "openai"];
+
 // GET /api/provider-nodes - List all provider nodes
 export async function GET() {
   try {
@@ -32,7 +36,7 @@ export async function GET() {
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { name, prefix, apiType, baseUrl, type } = body;
+    const { name, prefix, apiType, baseUrl, type, thinkingShape } = body;
 
     if (!name?.trim()) {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });
@@ -57,6 +61,7 @@ export async function POST(request) {
         apiType,
         baseUrl: (baseUrl || OPENAI_COMPATIBLE_DEFAULTS.baseUrl).trim(),
         name: name.trim(),
+        thinkingShape: THINKING_SHAPES.includes(thinkingShape) ? thinkingShape : null,
       });
       return NextResponse.json({ node }, { status: 201 });
     }

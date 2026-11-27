@@ -10,6 +10,7 @@ export default function EditCompatibleNodeModal({ isOpen, node, onSave, onClose,
     prefix: "",
     apiType: "chat",
     baseUrl: "https://api.openai.com/v1",
+    thinkingShape: "",
   });
   const [saving, setSaving] = useState(false);
   const [checkKey, setCheckKey] = useState("");
@@ -27,6 +28,7 @@ export default function EditCompatibleNodeModal({ isOpen, node, onSave, onClose,
         prefix: node.prefix || "",
         apiType: node.apiType || "chat",
         baseUrl: node.baseUrl || (isAnthropic ? "https://api.anthropic.com/v1" : "https://api.openai.com/v1"),
+        thinkingShape: node.thinkingShape || "",
       });
       setAutoPurge(node.autoPurge === true);
       setPurgeError(null);
@@ -36,6 +38,15 @@ export default function EditCompatibleNodeModal({ isOpen, node, onSave, onClose,
   const apiTypeOptions = [
     { value: "chat", label: "Chat Completions" },
     { value: "responses", label: "Responses API" },
+  ];
+
+  // Reasoning-shape opt-in. "Native" sends 9Router's own thinking block
+  // (thinking:{type}, enable_thinking, output_config). Some relays accept only
+  // a boolean `thinking` flag, or only the plain OpenAI reasoning_effort field.
+  const thinkingShapeOptions = [
+    { value: "", label: "Native (default)" },
+    { value: "boolean", label: "Boolean (thinking: true|false)" },
+    { value: "openai", label: "OpenAI only (reasoning_effort)" },
   ];
 
   const handleSubmit = async () => {
@@ -49,6 +60,7 @@ export default function EditCompatibleNodeModal({ isOpen, node, onSave, onClose,
       };
       if (!isAnthropic) {
         payload.apiType = formData.apiType;
+        payload.thinkingShape = formData.thinkingShape || "";
       }
       await onSave(payload);
     } finally {
@@ -125,6 +137,15 @@ export default function EditCompatibleNodeModal({ isOpen, node, onSave, onClose,
             onChange={(e) => setFormData({ ...formData, apiType: e.target.value })}
           />
         )}
+        {!isAnthropic && (
+          <Select
+            label="Reasoning Shape"
+            options={thinkingShapeOptions}
+            value={formData.thinkingShape}
+            onChange={(e) => setFormData({ ...formData, thinkingShape: e.target.value })}
+            hint="How the upstream wants the reasoning toggle. Native = thinking:{type}. Boolean = thinking:true|false (some relays 400 on the object form). OpenAI only = drop the thinking field, keep reasoning_effort."
+          />
+        )}
         <Input
           label="Base URL"
           value={formData.baseUrl}
@@ -189,6 +210,7 @@ EditCompatibleNodeModal.propTypes = {
     prefix: PropTypes.string,
     apiType: PropTypes.string,
     baseUrl: PropTypes.string,
+    thinkingShape: PropTypes.string,
   }),
   onSave: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,

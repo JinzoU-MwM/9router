@@ -163,3 +163,49 @@ export function normalizeMaxTokensField(provider, model, body, credentials) {
   if (Number.isFinite(ceiling) && ceiling > 0) clampNumber(body, target, ceiling);
   return body;
 }
+
+// Normalize the reasoning-toggle shape for user-added OpenAI-compatible nodes.
+//
+// 9Router writes the provider-native thinking block for the model's family
+// (deepseek → thinking:{type:"enabled"} + reasoning_effort, zai →
+// enable_thinking, qwen → enable_thinking + thinking_budget, claude-adaptive →
+// output_config). A compatible relay is free to accept a different shape for
+// the same family, and the mismatch is a hard 400:
+//
+//   lebrel (attested.lebrel.ai): {"code":"invalid_request_error",
+//   "message":"thinking must be boolean"} — it wants thinking:true|false.
+//
+// The per-node opt-in lives in providerSpecificData.thinkingShape:
+//   "default" — send 9Router's native shape (unchanged, the default)
+//   "boolean" — collapse thinking:{type} into thinking:true|false
+//   "openai"   — drop the thinking field entirely, keep reasoning_effort
+//
+// Measured against lebrel with a real key (2026-11-27): thinking:{type} → 400,
+// thinking:true → 200, thinking:false → 200, reasoning_effort alone → 200.
+export function normalizeThinkingShape(provider, model, body, credentials) {
+  if (typeof provider !== "string" || !provider.startsWith("openai-compatible-")) return body;
+  if (!body || typeof body !== "object") return body;
+
+  const shape = credentials?.providerSpecificData?.thinkingShape;
+  if (!shape || shape === "default") return body;
+
+  if (shape === "boolean") {
+    const t = body.thinking;
+    if (t && typeof t === "object" && !Array.isArray(t)) {
+      const type = typeof t.type === "string" ? t.type.toLowerCase() : "";
+      body.thinking = type === "disabled" ? false : true;
+    } else if (typeof t === "string") {
+      body.thinking = t.toLowerCase() !== "disabled";
+    }
+  } else if (shape === "openai") {
+    // Strict OpenAI-shaped hosts reject an unknown `thinking` member outright.
+    delete body.thinking;
+    delete body.thinkingConfig;
+    delete body.enable_thinking;
+    delete body.thinking_budget;
+    delete body.output_config;
+    if (body.params && typeof body.params === "object") delete body.params.thinking;
+  }
+
+  return body;
+}

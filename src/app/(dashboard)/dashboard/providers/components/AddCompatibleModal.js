@@ -34,12 +34,22 @@ const API_TYPE_OPTIONS = [
   { value: "responses", label: "Responses API" },
 ];
 
+// Reasoning-shape opt-in. "Native" sends 9Router's own thinking block
+// (thinking:{type}, enable_thinking, output_config). Some relays accept only
+// a boolean `thinking` flag, or only the plain OpenAI reasoning_effort field.
+const THINKING_SHAPE_OPTIONS = [
+  { value: "", label: "Native (default)" },
+  { value: "boolean", label: "Boolean (thinking: true|false)" },
+  { value: "openai", label: "OpenAI only (reasoning_effort)" },
+];
+
 function AddCompatibleModal({ variant, isOpen, onClose, onCreated }) {
   const config = VARIANT_CONFIG[variant];
   const initialFormData = () => ({
     name: "",
     prefix: "",
     ...(config.hasApiType ? { apiType: "chat" } : {}),
+    ...(config.hasApiType ? { thinkingShape: "" } : {}),
     baseUrl: config.defaultBaseUrl,
   });
 
@@ -72,6 +82,7 @@ function AddCompatibleModal({ variant, isOpen, onClose, onCreated }) {
           name: formData.name,
           prefix: formData.prefix,
           ...(config.hasApiType ? { apiType: formData.apiType } : {}),
+          ...(config.hasApiType ? { thinkingShape: formData.thinkingShape || "" } : {}),
           baseUrl: formData.baseUrl,
           type: config.type,
         }),
@@ -156,6 +167,15 @@ function AddCompatibleModal({ variant, isOpen, onClose, onCreated }) {
             options={API_TYPE_OPTIONS}
             value={formData.apiType}
             onChange={(e) => setFormData({ ...formData, apiType: e.target.value })}
+          />
+        )}
+        {config.hasApiType && (
+          <Select
+            label="Reasoning Shape"
+            options={THINKING_SHAPE_OPTIONS}
+            value={formData.thinkingShape}
+            onChange={(e) => setFormData({ ...formData, thinkingShape: e.target.value })}
+            hint="How the upstream wants the reasoning toggle. Native = thinking:{type}. Boolean = thinking:true|false (some relays 400 on the object form). OpenAI only = drop the thinking field, keep reasoning_effort."
           />
         )}
         <Input

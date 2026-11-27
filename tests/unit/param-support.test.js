@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { stripUnsupportedParams, normalizeMaxTokensField } from "../../open-sse/translator/concerns/paramSupport.js";
+import { stripUnsupportedParams, normalizeMaxTokensField, normalizeThinkingShape } from "../../open-sse/translator/concerns/paramSupport.js";
 import { DefaultExecutor } from "../../open-sse/executors/default.js";
 
 describe("stripUnsupportedParams", () => {
@@ -231,5 +231,83 @@ describe("normalizeMaxTokensField", () => {
     normalizeMaxTokensField("openai", "gpt-5.6-sol", body, null);
 
     expect(body).toEqual({ max_completion_tokens: 1024 });
+  });
+});
+
+describe("normalizeThinkingShape", () => {
+  const PROVIDER = "openai-compatible-chat-492eb97c-f3ff-48ae-b46d-5a68c05bbff6";
+  const CRED_BOOLEAN = { providerSpecificData: { thinkingShape: "boolean" } };
+  const CRED_OPENAI = { providerSpecificData: { thinkingShape: "openai" } };
+
+  it("leaves the native shape alone when no opt-in is set", () => {
+    const body = { thinking: { type: "enabled" }, reasoning_effort: "low" };
+
+    normalizeThinkingShape(PROVIDER, "deepseek-v4.1-flash", body, null);
+
+    expect(body).toEqual({ thinking: { type: "enabled" }, reasoning_effort: "low" });
+  });
+
+  it("collapses thinking:{type} into a boolean for the boolean opt-in", () => {
+    const body = { thinking: { type: "enabled" }, reasoning_effort: "low" };
+
+    normalizeThinkingShape(PROVIDER, "deepseek-v4.1-flash", body, CRED_BOOLEAN);
+
+    expect(body).toEqual({ thinking: true, reasoning_effort: "low" });
+  });
+
+  it("maps the disabled type to false", () => {
+    const body = { thinking: { type: "disabled" } };
+
+    normalizeThinkingShape(PROVIDER, "deepseek-v4.1-flash", body, CRED_BOOLEAN);
+
+    expect(body.thinking).toBe(false);
+  });
+
+  it("drops the thinking field entirely for the openai opt-in", () => {
+    const body = {
+      thinking: { type: "enabled" },
+      enable_thinking: true,
+      thinking_budget: 8192,
+      output_config: { effort: "high" },
+      reasoning_effort: "low",
+      params: { thinking: { type: "enabled" } },
+    };
+
+    normalizeThinkingShape(PROVIDER, "deepseek-v4.1-flash", body, CRED_OPENAI);
+
+    expect(body).toEqual({ reasoning_effort: "low", params: {} });
+  });
+
+  it("leaves non-compatible providers untouched", () => {
+    const body = { thinking: { type: "enabled" } };
+
+    normalizeThinkingShape("openai", "gpt-5.6-sol", body, CRED_BOOLEAN);
+
+    expect(body).toEqual({ thinking: { type: "enabled" } });
+  });
+});
+
+describe("DefaultExecutor applies the thinking-shape opt-in", () => {
+  const PROVIDER = "openai-compatible-chat-492eb97c-f3ff-48ae-b46d-5a68c05bbff6";
+
+  it("sends thinking:true instead of thinking:{type} when the node opts in", () => {
+    const ex = new DefaultExecutor(PROVIDER);
+    const body = { model: "deepseek-v4.1-flash", thinking: { type: "enabled" }, reasoning_effort: "low" };
+    const credentials = { apiKey: "sk-test", providerSpecificData: { thinkingShape: "boolean" } };
+
+    const out = ex.transformRequest("deepseek-v4.1-flash", body, false, credentials);
+
+    expect(out.thinking).toBe(true);
+    expect(out.reasoning_effort).toBe("low");
+  });
+
+  it("keeps the native shape when the node does not opt in", () => {
+    const ex = new DefaultExecutor(PROVIDER);
+    const body = { model: "deepseek-v4.1-flash", thinking: { type: "enabled" }, reasoning_effort: "low" };
+    const credentials = { apiKey: "sk-test", providerSpecificData: {} };
+
+    const out = ex.transformRequest("deepseek-v4.1-flash", body, false, credentials);
+
+    expect(out.thinking).toEqual({ type: "enabled" });
   });
 });

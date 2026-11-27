@@ -8,7 +8,7 @@ import { buildClineHeaders } from "../shared/clineAuth.js";
 import { buildKiroIdentityHeaders } from "../shared/kiroIdentity.js";
 import { proxyAwareFetch } from "../utils/proxyFetch.js";
 import { injectReasoningContent } from "../utils/reasoningContentInjector.js";
-import { stripUnsupportedParams, normalizeMaxTokensField } from "../translator/concerns/paramSupport.js";
+import { stripUnsupportedParams, normalizeMaxTokensField, normalizeThinkingShape } from "../translator/concerns/paramSupport.js";
 import { extractClaudeSessionIdFromUserId } from "../utils/claudeCloaking.js";
 import { wantsGeminiLongDecode, withGeminiLongDecode } from "../utils/geminiLongDecode.js";
 
@@ -124,6 +124,10 @@ export class DefaultExecutor extends BaseExecutor {
       }
       stripUnsupportedParams(this.provider, model, transformed);
       normalizeMaxTokensField(this.provider, model, transformed, credentials);
+      // Per-node reasoning-shape opt-in (providerSpecificData.thinkingShape):
+      // a compatible relay may want thinking:true|false instead of
+      // thinking:{type:"enabled"} (lebrel 400s on the object form).
+      normalizeThinkingShape(this.provider, model, transformed, credentials);
     }
 
     return injectReasoningContent({ provider: this.provider, model, body: transformed });
